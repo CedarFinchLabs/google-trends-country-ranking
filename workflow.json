@@ -1,0 +1,214 @@
+{
+  "name": "Rank Google Trends topics across countries with Apify and export a CSV",
+  "nodes": [
+    {
+      "name": "Start a manual run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "ac05f7a8-1c9f-4b05-aee7-85c5e76d8ba8",
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Choose target countries",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "id": "fa84c699-5db7-4fe2-a5db-25f405a72125",
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"countries\": [\n    \"US\",\n    \"GB\",\n    \"FR\"\n  ],\n  \"watchlist\": \"n8neditorial\",\n  \"mode\": \"all\",\n  \"suggestions\": false\n}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Run TrendBatch on Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "7a1f9418-6f64-46b2-b6d0-967db6f494a4",
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/obliging_marshland~trend-batch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 310000
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Rank cross-market topics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "fbac8d4f-0eb0-41fa-a4b5-18425517f556",
+      "position": [
+        800,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(r=>Object.keys(r).length);\n\nconst groups = new Map();\nfor(const r of rows){\n const key=r.topic.trim().toLowerCase();\n const g=groups.get(key) || {topic:r.topic, markets:new Set(), best:Infinity, moves:[], link:''};\n g.markets.add(r.country);\n if(+r.feedPosition<g.best){g.best=+r.feedPosition;g.link=r.exploreURL}\n if(r.positionGain>0)g.moves.push(r.country+' +'+r.positionGain);\n groups.set(key,g);\n}\nconst result=[...groups.values()].sort((a,b)=>b.markets.size-a.markets.size||a.best-b.best).map((g,i)=>({rank:i+1,topic:g.topic,countries:[...g.markets].join(', '),markets:g.markets.size,bestPosition:g.best,rising:g.moves.join(', '),research:g.link}));\n\nif(!result.length) return [{json:{message:'No matching rows. Check the Apify run for skipped sources.'}}];\nconst safe=v=>typeof v==='string' && /^[\\s]*[=+@-]/.test(v) ? \"'\"+v : v;\nreturn result.map(row=>({json:Object.fromEntries(Object.entries(row).map(([k,v])=>[k,safe(v??'')]))}));"
+      }
+    },
+    {
+      "name": "Download CSV report",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "39694a41-ca66-4b8e-9210-5754ffca5326",
+      "position": [
+        1060,
+        300
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {
+          "fileName": "trend-batch.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Configure markets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "4bbe5e46-2a85-4032-a148-4ac3cb555300",
+      "position": [
+        -60,
+        40
+      ],
+      "parameters": {
+        "content": "## 1. Choose markets\nEdit the country codes in the Set node. Keep mode set to **all** for the full feed. Reuse the watchlist to track movement. Suggestions are off because the CSV does not use them.",
+        "width": 480,
+        "height": 460,
+        "color": 5
+      }
+    },
+    {
+      "name": "Authorize the request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "dbc2ef73-4cb1-4d48-b693-94ae51f1da1f",
+      "position": [
+        440,
+        40
+      ],
+      "parameters": {
+        "content": "## 2. Connect Apify\nIn the HTTP node select your own Header Auth credential. Set the name to `Authorization` and the value to `Bearer YOUR_APIFY_TOKEN`. Keep tokens out of the workflow.",
+        "width": 300,
+        "height": 460,
+        "color": 4
+      }
+    },
+    {
+      "name": "Read the ranking",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "54362ca4-4327-4a0f-a2c2-2e07f529f611",
+      "position": [
+        760,
+        40
+      ],
+      "parameters": {
+        "content": "## 3. Download the CSV\nTopics with the most markets come first. Best feed position breaks ties. Matching ignores case and outer spaces. Translations stay separate. Open the research links or import the CSV into Google Sheets.",
+        "width": 520,
+        "height": 460,
+        "color": 6
+      }
+    },
+    {
+      "name": "Overview and requirements",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "19c66e2e-b228-46e7-be1e-1ff675116742",
+      "position": [
+        -60,
+        -280
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 295,
+        "color": 7,
+        "content": "## Rank Google Trends topics across countries\nCompare markets before choosing a story. Run manually to group matching topics and download a ranked CSV with research links.\n\n**Setup** \u2022 Add your own Apify Header Auth credential and choose country codes in the next section. No schedule is active.\n\n**Cost** \u2022 This template is free. Cedar Finch operates [TrendBatch](https://apify.com/obliging_marshland/trend-batch), which uses your Apify credits. Check your balance before running."
+      }
+    },
+    {
+      "id": "cc8579c0-6332-40b7-88e7-295a343243a4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "name": "Handle missing results",
+      "position": [
+        590,
+        -280
+      ],
+      "parameters": {
+        "width": 690,
+        "height": 245,
+        "color": 3,
+        "content": "## If results are missing\nA blank feed produces a message in the CSV. Check the Apify run for skipped countries before interpreting the ranking. A missing market can affect the order.\n\nFor authorization errors, check the Header Auth credential. If the request times out, check the run in Apify before retrying to avoid duplicate charges."
+      }
+    }
+  ],
+  "connections": {
+    "Start a manual run": {
+      "main": [
+        [
+          {
+            "node": "Choose target countries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose target countries": {
+      "main": [
+        [
+          {
+            "node": "Run TrendBatch on Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run TrendBatch on Apify": {
+      "main": [
+        [
+          {
+            "node": "Rank cross-market topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank cross-market topics": {
+      "main": [
+        [
+          {
+            "node": "Download CSV report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

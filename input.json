@@ -1,0 +1,10 @@
+{
+  "countries": [
+    "US",
+    "GB",
+    "FR"
+  ],
+  "watchlist": "githubdemo",
+  "mode": "all",
+  "suggestions": false
+}

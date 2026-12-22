@@ -1,0 +1,17 @@
+[
+  {
+    "topic": "Solar eclipse",
+    "country": "US",
+    "feedPosition": 6
+  },
+  {
+    "topic": "solar eclipse",
+    "country": "GB",
+    "feedPosition": 3
+  },
+  {
+    "topic": "Cup final",
+    "country": "GB",
+    "feedPosition": 1
+  }
+]
